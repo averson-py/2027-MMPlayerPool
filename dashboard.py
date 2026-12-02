@@ -2784,6 +2784,29 @@ def game_projection_explanation(row, data):
     )
 
 
+@st.cache_resource
+def _pregame_projection_store():
+    """{(game id, player): projection} saved before tip-off, so it can still be shown once the game is over."""
+    return {}
+
+
+_CLOCK_RE = re.compile(r"^\s*(?:(\d+):(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?))\s*-\s*(1st|2nd|\d*ot)", re.I)
+
+
+def game_share_remaining(clock):
+    """Share of a 40-minute game still to play, from ESPN's status text (e.g. '12:30 - 2nd'), or None if unreadable."""
+    text = str(clock or "").strip().lower()
+    if "halftime" in text or text.startswith("end of 1st"):
+        return 0.5
+    if text.startswith("end of 2nd") or text.startswith("end of reg"):
+        return 0.0
+    match = _CLOCK_RE.match(text)
+    if not match:
+        return None
+    left = int(match.group(1)) + float(match.group(2)) / 60 if match.group(1) is not None else float(match.group(3)) / 60
+    return min((left + 20) / 40, 1.0) if match.group(4).lower() == "1st" else min(left / 40, 1.0)
+
+
 def projected_fpts_explanation(row, data):
     """HTML text describing how player_projected_fpts() got its value."""
     info = _simulated_player(data, row)
@@ -5160,6 +5183,37 @@ with tab0:
         st.session_state["selected_game"] = game_id if opening else None
         st.session_state["gd_animate"] = opening
 
+    # Stable button numbers for the owner links in the game sub-rows.
+    gd_owner_index = {owner: number for number, owner in enumerate(sorted({row["draftee"] for row in data["draft_rows"]}))}
+
+    def game_projection_for(draft_row, game, current):
+        """(projection, tooltip) for one player in one game: pre-game before and after it, adjusted for time left while it is live."""
+        score = game["score"]
+        pre = player_game_projection(draft_row, data)
+        store = _pregame_projection_store()
+        key = (game["id"], draft_row["player_name"].casefold())
+        if score is None:
+            if pre is not None:
+                store[key] = pre
+        elif pre is not None:
+            pre = store.setdefault(key, pre)
+        if pre is None:
+            return None, "No season average is available, so no projection can be made."
+        if score is None:
+            return pre, game_projection_explanation(draft_row, data)
+        if not score[2]:
+            return pre, f"<b>Projected game FPts</b><br>Calculated before the game started.<br><b>= {pre:.1f}</b>"
+        share = game_share_remaining(game["clock"])
+        current = current or 0.0
+        if share is None:
+            return max(pre, current), "<b>Projected game FPts</b><br>The game clock could not be read, so the pre-game projection is shown."
+        value = round(current + pre * share, 1)
+        return value, (
+            "<b>Live projected game FPts</b><br>"
+            f"{current:.1f} FPts so far + {pre * share:.1f} from the {share * 100:.0f}% of the game left "
+            f"(pre-game projection of {pre:.1f}).<br><b>= {value:.1f}</b>"
+        )
+
     def game_players_html(game):
         started = game["score"] is not None
         box = get_game_boxscore(game["id"]) if started else {}
@@ -5184,6 +5238,7 @@ with tab0:
                 if None not in (pts, reb, ast) else None
             )
             season = stats.get("Tot. FPts")
+            projected, projected_tip = game_projection_for(draft_row, game, game_fpts)
             rows.append({
                 "name": player_label(draft_row["player_name"], stats),
                 "photo": get_player_photo_url(draft_row["player_name"], team),
@@ -5195,8 +5250,8 @@ with tab0:
                     for value in (season, stats.get("PPG"), stats.get("RPG"), stats.get("APG"))
                 ),
                 "out": winner is not None and _norm_team_name(team) != winner,
-                "projected": player_game_projection(draft_row, data),
-                "projected_tip": game_projection_explanation(draft_row, data),
+                "projected": projected,
+                "projected_tip": projected_tip,
                 "team_order": 0 if _norm_team_name(team) == first_team else 1,
             })
         if not rows:
@@ -5239,7 +5294,8 @@ with tab0:
                 f'<tr class="{"gd-out" if r["out"] else ""}{" gd-mine" if mine else ""}"><td class="gd-player gd-sticky"{mine_style}><div class="gd-player-in">{pin}{photo}{logo}'
                 f'<span class="gd-name-wrap"><span class="gd-name-full">{name_full}</span>'
                 f'<span class="gd-name-short">{name_short}</span></span></div></td>'
-                f'<td class="gd-owner">{html_lib.escape(str(r["owner"]))}</td>'
+                f'<td class="gd-owner"><a class="owner-link" href="#" data-key="ownerlink_gd_{gd_owner_index[r["owner"]]}">'
+                f'{html_lib.escape(str(r["owner"]))}</a></td>'
                 + (cells(r["game"][:1], LIGHT_GREEN, 1) + cells(r["game"][1:], LIGHT_GREEN) if show_game and r["game"]
                    else (('<td style="background:' + LIGHT_GREEN + '"></td>') * 5 if show_game else ""))
                 + (
@@ -5315,6 +5371,11 @@ with tab0:
         with st.container(key="ownerlinks_gamerows"):
             for index, game in enumerate(games):
                 st.button(str(index), key=f"gamerow_{index}", on_click=toggle_game, args=(game["id"],))
+        if detail_rows:
+            with st.container(key="ownerlinks_gd"):
+                for owner, owner_number in gd_owner_index.items():
+                    if st.button(owner, key=f"ownerlink_gd_{owner_number}", on_click=_owner_link_clicked, args=(owner,)):
+                        st.rerun(scope="app")
         st.caption("Click a game to show or hide the drafted players in it.")
 
     def render_my_players_today():
@@ -5351,6 +5412,7 @@ with tab0:
             def season_value(key):
                 value = stats.get(key)
                 return "" if value is None or pd.isna(value) else f"{float(value):.1f}"
+            projected, projected_tip = game_projection_for(draft_row, game, fpts)
 
             rows.append({
                 "Player Name": player_label(draft_row["player_name"], stats),
@@ -5363,8 +5425,8 @@ with tab0:
                 "REB": "" if reb is None else str(reb),
                 "AST": "" if ast is None else str(ast),
                 "PF": "" if line.get("pf") is None else str(line["pf"]),
-                "Proj. Game FPts": player_game_projection(draft_row, data),
-                "_gameproj_tip": game_projection_explanation(draft_row, data),
+                "Proj. Game FPts": projected,
+                "_gameproj_tip": projected_tip,
                 "Season FPts": season_value("Tot. FPts"),
                 "PPG": season_value("PPG"),
                 "RPG": season_value("RPG"),
