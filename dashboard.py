@@ -4051,9 +4051,10 @@ def display_df(df, height=420, scale_columns=None, reverse_columns=None, hide_in
                 .matchup-line .mu-side {flex-direction: column; justify-content: center;}
                 .matchup-line .mu-away {flex-direction: column-reverse;}
                 .matchup-line .mu-side > * + * {margin-left: 0; margin-top: 2px;}
-                .team-cell.matchup-line .mu-side .mu-text {max-height: 2em; padding: 0; text-align: center; transition: max-width 0.25s ease, max-height 0.25s ease;}
-                .photo-table-wrap.scrolled .matchup-line .mu-side > * + * {margin-top: 0;}
-                .photo-table-wrap.scrolled .team-cell.matchup-line .mu-side .mu-text {max-height: 0;}
+                .matchup-line .mu-away > * + * {margin-top: 0; margin-bottom: 2px;}
+                .team-cell.matchup-line .mu-side .mu-text {max-height: 2em; padding: 0; text-align: center;}
+                .matchup-line .mu-side .team-logo-sm {transition: transform 0.25s ease;}
+                .photo-table-wrap.scrolled .matchup-line .mu-side .team-logo-sm {transform: translateY(12px);}
             }
             .team-logo-sm {width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; display: inline-block;}
             .net-cell {display: flex; align-items: center; justify-content: center; gap: 10px; width: max-content; margin: 0 auto; white-space: nowrap;}
