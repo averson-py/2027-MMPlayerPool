@@ -4008,6 +4008,7 @@ def display_df(df, height=420, scale_columns=None, reverse_columns=None, hide_in
             .photo-table-wrap td:has(.player-cell) {vertical-align: bottom; padding-top: 0 !important; padding-bottom: 0 !important; overflow: visible;}
             .photo-table-wrap a.owner-link, .photo-table-wrap a.owner-link:hover, .photo-table-wrap a.owner-link:visited {color: inherit !important; text-decoration: none !important; border-bottom: 1px dotted #888; cursor: pointer;}
             [class*="st-key-ownerlinks_"] {display: none;}
+            .st-key-todays_games_tight h3 {padding-top: 0;}
             .team-cell {display: flex; align-items: center; gap: 8px; min-width: 160px; padding-left: 10px;}
             .team-cell span {white-space: normal; min-width: 0; overflow-wrap: anywhere;}
             .photo-table-wrap.freeze-team .team-cell {transition: min-width 0.25s ease, gap 0.25s ease, padding 0.25s ease;}
@@ -5088,7 +5089,7 @@ with tab0:
             )
 
 
-    if latest["Winner"] and latest["Loser"]:
+    def render_most_recent_stats():
         def _title_logo(team):
             url = get_logo_url(team)
             return (
@@ -5393,8 +5394,11 @@ with tab0:
     if st.session_state.get("my_team"):
         st.subheader("👀 My Players Today")
         st.fragment(run_every=30 if poll_games else None)(render_my_players_today)()
-    st.subheader("📅 Today's Games")
+    with st.container(key="todays_games_tight" if st.session_state.get("my_team") else "todays_games_header"):
+        st.subheader("📅 Today's Games")
     st.fragment(run_every=30 if poll_games else None)(render_todays_games)()
+    if latest["Winner"] and latest["Loser"]:
+        render_most_recent_stats()
 
 with tab1:
     st.subheader("🏆 Tournament Standings")
