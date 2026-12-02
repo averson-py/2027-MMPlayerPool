@@ -678,7 +678,7 @@ def get_game_boxscore(event_id):
                         return None
 
                 lines[_norm_person_name(athlete.get("athlete", {}).get("displayName", ""))] = {
-                    "pts": number("PTS"), "reb": number("REB"), "ast": number("AST"),
+                    "pts": number("PTS"), "reb": number("REB"), "ast": number("AST"), "pf": number("PF"),
                 }
     return lines
 
@@ -2757,6 +2757,33 @@ def player_projected_fpts(row, data):
     return round(total + weighted_per_game * expected_games, 1)
 
 
+def player_game_projection(row, data):
+    """Expected FPts in one game: the blended FPts/game the simulation uses (0 if listed out), else the season average."""
+    stats = data["player_stats"].get(row["player_name"].casefold(), {})
+    if injury_status(row["player_name"], stats) in ("o", "out"):
+        return 0.0
+    info = _simulated_player(data, row)
+    if info is not None:
+        return round(info["per_game"], 1)
+    season = sum_existing_values([stats.get("Tot. FPts")])
+    return None if season is None else round(season, 1)
+
+
+def game_projection_explanation(row, data):
+    """HTML text describing how player_game_projection() got its value."""
+    value = player_game_projection(row, data)
+    if value is None:
+        return "No season average is available, so no projection can be made."
+    stats = data["player_stats"].get(row["player_name"].casefold(), {})
+    if injury_status(row["player_name"], stats) in ("o", "out"):
+        return "<b>Projected game FPts</b><br>Listed as out, so no FPts are expected."
+    return (
+        "<b>Projected game FPts</b><br>"
+        "Expected FPts in one game: the season average, blended with tournament games once played.<br>"
+        f"<b>= {value:.1f}</b>"
+    )
+
+
 def projected_fpts_explanation(row, data):
     """HTML text describing how player_projected_fpts() got its value."""
     info = _simulated_player(data, row)
@@ -3688,6 +3715,7 @@ def display_df(df, height=420, scale_columns=None, reverse_columns=None, hide_in
     for tip_key, tip_col in (
         ("_expected_tip", "Expected Games Remaining"),
         ("_projected_tip", "Projected FPts"),
+        ("_gameproj_tip", "Proj. Game FPts"),
         ("_finish_tip", "Avg. Finish"),
         ("_score_tip", "Projected Score"),
         ("_win_tip", "Win %"),
@@ -3904,7 +3932,7 @@ def display_df(df, height=420, scale_columns=None, reverse_columns=None, hide_in
                 )
 
             styled = styled.format(spread_cell, subset=["Torvik Spread"], escape=None)
-        if "Team" in df.columns or "Next Opponent" in df.columns:
+        if "Team" in df.columns or "Next Opponent" in df.columns or "Opponent" in df.columns:
             def team_cell(value):
                 if value is None or (isinstance(value, float) and pd.isna(value)):
                     return ""
@@ -3921,7 +3949,7 @@ def display_df(df, height=420, scale_columns=None, reverse_columns=None, hide_in
 
             styled = styled.format(
                 team_cell,
-                subset=[c for c in ("Team", "Next Opponent") if c in df.columns],
+                subset=[c for c in ("Team", "Next Opponent", "Opponent") if c in df.columns],
                 escape=None,
             )
         try:
@@ -5119,7 +5147,6 @@ with tab0:
         else:
             st.info("No drafted players appeared in the most recent game.")
 
-    st.subheader("📅 Today's Games")
     team_list_names = tuple(sorted({
         team for region_teams in data["bracket_teams"].values()
         for teams in region_teams.values() for team in teams
@@ -5160,18 +5187,20 @@ with tab0:
                 "photo": get_player_photo_url(draft_row["player_name"], team),
                 "team": team,
                 "owner": draft_row["draftee"],
-                "game": None if game_fpts is None else (pts, reb, ast, float(game_fpts)),
+                "game": None if game_fpts is None else (float(game_fpts), pts, reb, ast, line.get("pf")),
                 "season": tuple(
                     None if value is None or pd.isna(value) else float(value)
                     for value in (season, stats.get("PPG"), stats.get("RPG"), stats.get("APG"))
                 ),
                 "out": winner is not None and _norm_team_name(team) != winner,
+                "projected": player_game_projection(draft_row, data),
+                "projected_tip": game_projection_explanation(draft_row, data),
                 "team_order": 0 if _norm_team_name(team) == first_team else 1,
             })
         if not rows:
             return '<div class="gd-empty">No drafted players are on these teams.</div>'
         show_game = started and any(r["game"] for r in rows)
-        rows.sort(key=lambda r: (r["team_order"], -(r["game"][3] if r["game"] else -1.0), -(r["season"][0] or 0.0)))
+        rows.sort(key=lambda r: (r["team_order"], -(r["game"][0] if r["game"] else -1.0), -(r["season"][0] or 0.0)))
 
         def cells(values, color, decimals=0):
             return "".join(
@@ -5209,17 +5238,22 @@ with tab0:
                 f'<span class="gd-name-wrap"><span class="gd-name-full">{name_full}</span>'
                 f'<span class="gd-name-short">{name_short}</span></span></div></td>'
                 f'<td class="gd-owner">{html_lib.escape(str(r["owner"]))}</td>'
-                + (cells(r["game"][3:], LIGHT_GREEN, 1) + cells(r["game"][:3], LIGHT_GREEN) if show_game and r["game"]
-                   else (('<td style="background:' + LIGHT_GREEN + '"></td>') * 4 if show_game else ""))
+                + (cells(r["game"][:1], LIGHT_GREEN, 1) + cells(r["game"][1:], LIGHT_GREEN) if show_game and r["game"]
+                   else (('<td style="background:' + LIGHT_GREEN + '"></td>') * 5 if show_game else ""))
+                + (
+                    f'<td style="background:{LIGHT_PURPLE}"><span class="cell-tip" tabindex="0">{r["projected"]:.1f}'
+                    f'<span class="cell-tip-text">{r["projected_tip"]}</span></span></td>'
+                    if r["projected"] is not None else f'<td style="background:{LIGHT_PURPLE}"></td>'
+                )
                 + cells(r["season"], LIGHT_BLUE, 1)
                 + "</tr>"
             )
-        game_head = '<th colspan="4">Game</th>' if show_game else ""
-        game_cols = "".join(f"<th>{c}</th>" for c in ("FPts", "PTS", "REB", "AST")) if show_game else ""
+        game_head = '<th colspan="5">Game</th>' if show_game else ""
+        game_cols = "".join(f"<th>{c}</th>" for c in ("FPts", "PTS", "REB", "AST", "PF")) if show_game else ""
         season_cols = "".join(f"<th>{c}</th>" for c in ("FPts", "PPG", "RPG", "APG"))
         return (
             '<table class="gd-table"><thead>'
-            f'<tr><th rowspan="2" class="gd-sticky">Player</th><th rowspan="2">Owner</th>{game_head}<th colspan="4">Season</th></tr>'
+            f'<tr><th rowspan="2" class="gd-sticky">Player</th><th rowspan="2">Owner</th>{game_head}<th rowspan="2">Proj. Game FPts</th><th colspan="4">Season</th></tr>'
             f'<tr>{game_cols}{season_cols}</tr></thead><tbody>{body}</tbody></table>'
         )
 
@@ -5281,8 +5315,85 @@ with tab0:
                 st.button(str(index), key=f"gamerow_{index}", on_click=toggle_game, args=(game["id"],))
         st.caption("Click a game to show or hide the drafted players in it.")
 
+    def render_my_players_today():
+        my_team = st.session_state.get("my_team")
+        games = get_todays_games(team_list_names) if team_list_names else []
+        game_by_team = {}
+        for index, game in enumerate(games):
+            for side in ("away", "home"):
+                game_by_team[_norm_team_name(game[side])] = (index, game)
+        boxes, rows = {}, []
+        for draft_row in data["draft_rows"]:
+            if str(draft_row["draftee"]).casefold() != str(my_team).casefold():
+                continue
+            stats = data["player_stats"].get(draft_row["player_name"].casefold(), {})
+            team = stats.get("Team")
+            hit = game_by_team.get(_norm_team_name(team)) if team else None
+            if not hit:
+                continue
+            index, game = hit
+            score = game["score"]
+            is_away = _norm_team_name(team) == _norm_team_name(game["away"])
+            mine, theirs = (None, None) if score is None else ((score[0], score[1]) if is_away else (score[1], score[0]))
+            if score is None:
+                status = game["time"]
+            elif score[2]:
+                status = f"{mine}-{theirs} \u00b7 {game['clock']}" if game["clock"] else f"{mine}-{theirs}"
+            else:
+                status = f"{'W' if mine > theirs else 'L'} {mine}-{theirs}"
+            if score is not None and game["id"] not in boxes:
+                boxes[game["id"]] = get_game_boxscore(game["id"])
+            line = boxes.get(game["id"], {}).get(_norm_person_name(draft_row["player_name"])) or {}
+            pts, reb, ast = line.get("pts"), line.get("reb"), line.get("ast")
+            fpts = weighted_fantasy_points(pts, reb, ast, data["fantasy_weights"]) if None not in (pts, reb, ast) else None
+            def season_value(key):
+                value = stats.get(key)
+                return "" if value is None or pd.isna(value) else f"{float(value):.1f}"
+
+            rows.append({
+                "Player Name": player_label(draft_row["player_name"], stats),
+                "_photo": get_player_photo_url(draft_row["player_name"], team),
+                "Team": team,
+                "Opponent": game["home"] if is_away else game["away"],
+                "Status": status,
+                "Game FPts": "" if fpts is None else f"{float(fpts):.1f}",
+                "PTS": "" if pts is None else str(pts),
+                "REB": "" if reb is None else str(reb),
+                "AST": "" if ast is None else str(ast),
+                "PF": "" if line.get("pf") is None else str(line["pf"]),
+                "Proj. Game FPts": player_game_projection(draft_row, data),
+                "_gameproj_tip": game_projection_explanation(draft_row, data),
+                "Season FPts": season_value("Tot. FPts"),
+                "PPG": season_value("PPG"),
+                "RPG": season_value("RPG"),
+                "APG": season_value("APG"),
+                "_team_out": score is not None and not score[2] and mine < theirs,
+                "_order": (index, -(float(fpts) if fpts is not None else -1.0)),
+            })
+        if not rows:
+            st.caption("None of your players are playing today.")
+            return
+        rows.sort(key=lambda r: r["_order"])
+        total = sum(float(r["Game FPts"]) for r in rows if r["Game FPts"])
+        started = any(r["Game FPts"] for r in rows)
+        players_df = pd.DataFrame(rows).drop(columns=["_order"])
+        stat_columns = ["Game FPts", "PTS", "REB", "AST", "PF"]
+        season_columns = ["Season FPts", "PPG", "RPG", "APG"]
+        if not started:
+            players_df = players_df.drop(columns=stat_columns)
+        else:
+            st.caption(f"{len(rows)} player{'s' if len(rows) != 1 else ''} today \u00b7 {total:.1f} FPts so far")
+        display_df(
+            players_df, height=min(80 + 70 * len(players_df), 600), zebra=True,
+            column_colors={**{c: LIGHT_GREEN for c in stat_columns}, **{c: LIGHT_BLUE for c in season_columns}, "Proj. Game FPts": LIGHT_PURPLE},
+        )
+
     # A fragment reruns on its own timer without reloading the page, so only this table polls (until every game is final).
     poll_games = any(game["score"] is None or game["score"][2] for game in todays_games)
+    if st.session_state.get("my_team"):
+        st.subheader("👀 My Players Today")
+        st.fragment(run_every=30 if poll_games else None)(render_my_players_today)()
+    st.subheader("📅 Today's Games")
     st.fragment(run_every=30 if poll_games else None)(render_todays_games)()
 
 with tab1:
