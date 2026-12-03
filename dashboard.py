@@ -3384,7 +3384,7 @@ def _simulate_win_probabilities(data, n_sims, seed, pre_tournament=False):
             f"<b>Projected Score</b><br>Average final FPts across the simulations: "
             f"{current_totals[i]:.1f} scored so far + {mean_score[i] - current_totals[i]:.1f} still to come.<br>"
             f"Middle 80% of outcomes: {low[i]:.0f} to {high[i]:.0f}."
-            + (f"<br>Projected FPts by player:<br>{lines}" if lines else "")
+            + (f"<br><br>Projected FPts by player:<br>{lines}" if lines else "")
         )
 
     score_tips = [score_tip(i) for i in range(len(owners))]
