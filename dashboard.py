@@ -5401,7 +5401,10 @@ with tab0:
             if score is None:
                 status = game["time"]
             elif score[2]:
-                status = f"{mine}-{theirs} \u00b7 {game['clock']}" if game["clock"] else f"{mine}-{theirs}"
+                live_dot = '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#D32F2F;margin-right:6px;vertical-align:middle"></span>'
+                status = live_dot + (
+                    f"{mine}-{theirs} \u00b7 {html_lib.escape(game['clock'])}" if game["clock"] else f"{mine}-{theirs}"
+                )
             else:
                 status = f"{'W' if mine > theirs else 'L'} {mine}-{theirs}"
             if score is not None and game["id"] not in boxes:
