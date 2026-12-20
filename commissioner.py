@@ -139,6 +139,28 @@ def normalize_status(value):
 
     return ""
 
+
+COURT_STATUS_COLUMN = 18  # TeamData column R
+COURT_STATUS_HEADER = "Court Status"
+COURT_STATUS_OPTIONS = ["Eligible"]
+COURT_STATUS_MARKERS = {"Eligible": "⚖️"}
+
+
+def normalize_court_status(value):
+    text = str(value or "").strip().casefold()
+
+    for option in COURT_STATUS_OPTIONS:
+        if text == option.casefold():
+            return option
+
+    return ""
+
+
+def court_status_label(record):
+    """Court-order status for display, e.g. '⚖️ Eligible'."""
+    status = normalize_court_status(record.get(COURT_STATUS_HEADER))
+    return f"{COURT_STATUS_MARKERS[status]} {status}" if status else ""
+
 # Standard seed order within one region of the bracket, used to work out the
 # earliest round two teams from the same region could meet.
 BRACKET_SEED_ORDER = [1, 16, 8, 9, 5, 12, 4, 13, 6, 11, 3, 14, 7, 10, 2, 15]
@@ -1826,6 +1848,17 @@ class PlayerSelectionDialog:
                 for header in DISPLAY_HEADERS
             ]
 
+            court_status = normalize_court_status(
+                record.get(COURT_STATUS_HEADER)
+            )
+
+            if court_status:
+                player_index = DISPLAY_HEADERS.index("Player")
+                values[player_index] = (
+                    f"{COURT_STATUS_MARKERS[court_status]} "
+                    f"{values[player_index]}"
+                )
+
             hint_text, row_tag = self.compute_hints(record)
             values.append(hint_text)
 
@@ -2835,6 +2868,9 @@ class DraftApp:
 
             record["Status"] = normalize_status(
                 worksheet.cell(row=row, column=STATUS_COLUMN).value
+            )
+            record[COURT_STATUS_HEADER] = normalize_court_status(
+                worksheet.cell(row=row, column=COURT_STATUS_COLUMN).value
             )
             record["_excel_row"] = row
             player_records.append(record)
@@ -4795,18 +4831,25 @@ class DraftApp:
             worksheet = self.workbook.create_sheet(TEAM_DATA_SHEET)
 
         existing_statuses = {}
+        existing_court_statuses = {}
 
         for row in range(PLAYER_START_ROW, worksheet.max_row + 1):
             status = normalize_status(
                 worksheet.cell(row=row, column=STATUS_COLUMN).value
             )
+            court_status = normalize_court_status(
+                worksheet.cell(row=row, column=COURT_STATUS_COLUMN).value
+            )
+            key = (
+                normalize_name(worksheet.cell(row=row, column=3).value),
+                normalize_name(worksheet.cell(row=row, column=4).value),
+            )
 
             if status:
-                key = (
-                    normalize_name(worksheet.cell(row=row, column=3).value),
-                    normalize_name(worksheet.cell(row=row, column=4).value),
-                )
                 existing_statuses[key] = status
+
+            if court_status:
+                existing_court_statuses[key] = court_status
 
         if worksheet.max_row >= PLAYER_START_ROW:
             worksheet.delete_rows(
@@ -4814,7 +4857,9 @@ class DraftApp:
                 worksheet.max_row - PLAYER_START_ROW + 1
             )
 
-        headers = TEAM_HEADERS + [ERROR_HEADER, STATUS_HEADER]
+        headers = TEAM_HEADERS + [
+            ERROR_HEADER, STATUS_HEADER, COURT_STATUS_HEADER
+        ]
 
         for column, header in enumerate(headers, start=1):
             worksheet.cell(row=1, column=column, value=header)
@@ -4833,13 +4878,20 @@ class DraftApp:
                     row=row, column=ERROR_COLUMN, value=record[ERROR_HEADER]
                 )
 
-            status = existing_statuses.get((
+            record_key = (
                 normalize_name(record.get("Team")),
                 normalize_name(record.get("Player")),
-            ))
+            )
+            status = existing_statuses.get(record_key)
+            court_status = existing_court_statuses.get(record_key)
 
             if status:
                 worksheet.cell(row=row, column=STATUS_COLUMN, value=status)
+
+            if court_status:
+                worksheet.cell(
+                    row=row, column=COURT_STATUS_COLUMN, value=court_status
+                )
 
         if not self.safe_save():
             self.status_label.config(text="Team stats were not saved.")
@@ -5062,7 +5114,7 @@ class DraftApp:
         window = tk.Toplevel(self.root)
         window.title("Update Player Statuses")
         enable_fullscreen_toggle(window, self.root)
-        window.geometry("760x620")
+        window.geometry("820x640")
         window.grab_set()
 
         tk.Label(
@@ -5085,7 +5137,7 @@ class DraftApp:
         flagged_only_var = tk.BooleanVar(window, value=False)
         tk.Checkbutton(
             filter_row,
-            text="Only show Out/Questionable",
+            text="Only show flagged players",
             variable=flagged_only_var,
             command=lambda: refresh()
         ).pack(side=tk.LEFT, padx=10)
@@ -5093,7 +5145,7 @@ class DraftApp:
         table_frame = tk.Frame(window)
         table_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=4)
 
-        columns = ("team", "player", "status")
+        columns = ("team", "player", "status", "court")
         tree = ttk.Treeview(
             table_frame,
             columns=columns,
@@ -5102,9 +5154,10 @@ class DraftApp:
         )
 
         for column_id, heading, width in (
-            ("team", "Team", 200),
-            ("player", "Player", 280),
-            ("status", "Status", 140),
+            ("team", "Team", 180),
+            ("player", "Player", 240),
+            ("status", "Status", 110),
+            ("court", "Court Order", 130),
         ):
             tree.heading(column_id, text=heading, anchor=tk.CENTER)
             tree.column(column_id, width=width, anchor=tk.CENTER)
@@ -5142,8 +5195,9 @@ class DraftApp:
                 )
             ):
                 status = normalize_status(record.get("Status"))
+                court_label = court_status_label(record)
 
-                if flagged_only_var.get() and not status:
+                if flagged_only_var.get() and not (status or court_label):
                     continue
 
                 if text and text not in (
@@ -5159,7 +5213,8 @@ class DraftApp:
                     values=(
                         record.get("Team"),
                         record.get("Player"),
-                        status
+                        status,
+                        court_label
                     ),
                     tags=(status.casefold(),) if status else ()
                 )
@@ -5219,6 +5274,59 @@ class DraftApp:
             )
             refresh()
 
+        def apply_court_status(court_status):
+            selection = tree.selection()
+
+            if not selection:
+                messagebox.showwarning(
+                    "Select Players",
+                    "Select one or more players first.",
+                    parent=window
+                )
+                return
+
+            team_sheet = self.workbook[TEAM_DATA_SHEET]
+
+            if team_sheet.cell(
+                row=1,
+                column=COURT_STATUS_COLUMN
+            ).value in (None, ""):
+                team_sheet.cell(
+                    row=1,
+                    column=COURT_STATUS_COLUMN
+                ).value = COURT_STATUS_HEADER
+
+            previous = {}
+
+            for row_id in selection:
+                record = record_by_row[row_id]
+                cell = team_sheet.cell(
+                    row=record["_excel_row"],
+                    column=COURT_STATUS_COLUMN
+                )
+                previous[row_id] = (
+                    cell.value, record.get(COURT_STATUS_HEADER)
+                )
+                cell.value = court_status or None
+                record[COURT_STATUS_HEADER] = court_status
+
+            if not self.safe_save():
+                for row_id, (cell_value, record_value) in previous.items():
+                    record = record_by_row[row_id]
+                    team_sheet.cell(
+                        row=record["_excel_row"],
+                        column=COURT_STATUS_COLUMN
+                    ).value = cell_value
+                    record[COURT_STATUS_HEADER] = record_value
+                return
+
+            label = court_status or "cleared"
+            self.status_label.config(
+                text=f"Court order status {label} for "
+                f"{len(selection)} player(s)."
+            )
+            refresh()
+
         filter_entry.bind("<KeyRelease>", lambda event: refresh())
 
         menu = tk.Menu(window, tearoff=0)
@@ -5227,8 +5335,16 @@ class DraftApp:
             label="Mark Questionable",
             command=lambda: apply_status("Questionable")
         )
-        menu.add_separator()
         menu.add_command(label="Clear status", command=lambda: apply_status(""))
+        menu.add_separator()
+        menu.add_command(
+            label="Mark Eligible (Court Order)",
+            command=lambda: apply_court_status("Eligible")
+        )
+        menu.add_command(
+            label="Clear Court Order",
+            command=lambda: apply_court_status("")
+        )
 
         def show_menu(event):
             row_id = tree.identify_row(event.y)
@@ -5241,7 +5357,7 @@ class DraftApp:
         tree.bind("<Button-3>", show_menu)
 
         button_row = tk.Frame(window)
-        button_row.pack(fill=tk.X, padx=10, pady=10)
+        button_row.pack(fill=tk.X, padx=10, pady=(10, 4))
 
         ThemedButton(
             button_row,
@@ -5276,11 +5392,32 @@ class DraftApp:
             command=window.destroy
         ).pack(side=tk.RIGHT, padx=4)
 
+        court_row = tk.Frame(window)
+        court_row.pack(fill=tk.X, padx=10, pady=(0, 10))
+
+        ThemedButton(
+            court_row,
+            text="⚖️ Eligible (Court Order)",
+            bg="#D6E4F5",
+            fg="black",
+            activeforeground="black",
+            activebackground="#BDD3EC",
+            width=24,
+            command=lambda: apply_court_status("Eligible")
+        ).pack(side=tk.LEFT, padx=4)
+        ThemedButton(
+            court_row,
+            text="Clear Court Order",
+            width=16,
+            command=lambda: apply_court_status("")
+        ).pack(side=tk.LEFT, padx=4)
+
         tk.Label(
             window,
             text=(
                 "Tip: Ctrl/Shift-click to select several players, "
-                "or right-click a player. Changes save to TeamData column Q."
+                "or right-click a player. Out/Questionable save to TeamData "
+                "column Q; court orders save to column R."
             ),
             fg=THEME["muted"]
         ).pack(pady=(0, 8))

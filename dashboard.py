@@ -1907,7 +1907,8 @@ def load_data(file_path, updated_time=None):
         raise ValueError("Missing TeamData header(s): " + ", ".join(missing))
 
     status_index = 16  # TeamData column Q
-    max_column = max(max(headers.values()) + 1, status_index + 1)
+    court_status_index = 17  # TeamData column R
+    max_column = max(max(headers.values()) + 1, court_status_index + 1)
     player_stats = {}
     player_names = []
 
@@ -1948,6 +1949,11 @@ def load_data(file_path, updated_time=None):
             "Status": (
                 str(values[status_index]).strip()
                 if status_index < len(values) and values[status_index] is not None
+                else ""
+            ),
+            "Court Status": (
+                str(values[court_status_index]).strip()
+                if court_status_index < len(values) and values[court_status_index] is not None
                 else ""
             ),
         }
@@ -2156,6 +2162,17 @@ def injury_tip_html(name, team, marker):
     return text
 
 
+COURT_MARKERS = {"eligible": "⚖️"}
+COURT_TIPS = {
+    "⚖️": "<b>Playing under a court order</b><br>Eligible by a temporary restraining order or injunction against the NCAA.",
+}
+LABEL_MARKERS = ("⚠️", "⛔", "⚖️")
+
+
+def court_status(stats):
+    return str(stats.get("Court Status") or "").strip().casefold()
+
+
 def player_label(name, stats):
     status = injury_status(name, stats)
     marker = {
@@ -2164,16 +2181,44 @@ def player_label(name, stats):
         "o": "⛔",
         "out": "⛔",
     }.get(status)
-    return f"{marker} {name}" if marker else name
+    markers = [marker] if marker else []
+    court_marker = COURT_MARKERS.get(court_status(stats))
+    if court_marker:
+        markers.append(court_marker)
+    return " ".join(markers + [name])
+
+
+def split_label_markers(label):
+    """'⛔ ⚖️ Name' -> (['⛔', '⚖️'], 'Name')."""
+    markers = []
+    stripped = True
+    while stripped:
+        stripped = False
+        for marker in LABEL_MARKERS:
+            if label.startswith(marker + " "):
+                markers.append(marker)
+                label = label[len(marker) + 1:]
+                stripped = True
+                break
+    return markers, label
+
+
+def label_markers_html(markers, name, team):
+    """Hover-tip HTML for each status marker in a player label."""
+    html = ""
+    for marker in markers:
+        tip = COURT_TIPS[marker] if marker in COURT_TIPS else injury_tip_html(name, team, marker)
+        html += (
+            f'<span class="cell-tip injury-tip" tabindex="0">{marker}'
+            f'<span class="cell-tip-text">{tip}</span></span> '
+        )
+    return html
 
 
 def short_player_name(label):
     """'Darius Acuff Jr.' -> 'D. Acuff Jr.', keeping any status marker."""
-    marker = ""
-    for prefix in ("⚠️ ", "⛔ "):
-        if label.startswith(prefix):
-            marker, label = prefix, label[len(prefix):]
-            break
+    markers, label = split_label_markers(label)
+    marker = "".join(m + " " for m in markers)
     parts = label.split()
     if len(parts) < 2:
         return marker + label
@@ -2859,7 +2904,7 @@ def projected_fpts_explanation(row, data):
     )
 
 
-def make_player_rankings(data, only_unavailable=False):
+def make_player_rankings(data, only_unavailable=False, only_court=False):
     result = []
     for row in data["draft_rows"]:
         stats = data["player_stats"].get(row["player_name"].casefold(), {})
@@ -2867,9 +2912,13 @@ def make_player_rankings(data, only_unavailable=False):
             "q", "questionable", "o", "out"
         ):
             continue
+        if only_court and court_status(stats) not in COURT_MARKERS:
+            continue
         injury_order = (
             0 if injury_status(row["player_name"], stats) in ("o", "out") else 1
         )
+        if only_court:
+            injury_order = 0
         team = stats.get("Team")
         result.append({
             "_injury_order": injury_order,
@@ -2893,11 +2942,11 @@ def make_player_rankings(data, only_unavailable=False):
         })
 
     result.sort(key=lambda p: (
-        p["_injury_order"] if only_unavailable else 0,
+        p["_injury_order"] if (only_unavailable or only_court) else 0,
         -(p["Total FPts"] if p["Total FPts"] is not None else 0),
         draft_position_sort_key(p["_draft_position"]),
     ))
-    result = result[:10] if not only_unavailable else result
+    result = result[:10] if not (only_unavailable or only_court) else result
     for i, row in enumerate(result, start=1):
         row["Rank"] = i
 
@@ -3816,16 +3865,8 @@ def display_df(df, height=420, scale_columns=None, reverse_columns=None, hide_in
                     'onerror="this.style.visibility=\'hidden\'">'
                     if url else '<span class="player-photo"></span>'
                 )
-                name, marker_html = str(value), ""
-                for marker in ("⚠️", "⛔"):
-                    if name.startswith(marker + " "):
-                        name = name[len(marker) + 1:]
-                        tip = injury_tip_html(name, team_by_player.get(value), marker)
-                        marker_html = (
-                            f'<span class="cell-tip injury-tip" tabindex="0">{marker}'
-                            f'<span class="cell-tip-text">{tip}</span></span> '
-                        )
-                        break
+                markers, name = split_label_markers(str(value))
+                marker_html = label_markers_html(markers, name, team_by_player.get(value))
                 return (
                     '<div class="player-cell">' + logo + img
                     + '<span class="name-wrap"><span class="name-full">' + marker_html + html_lib.escape(name) + '</span>'
@@ -5266,15 +5307,8 @@ with tab0:
             )
 
         def name_with_marker(label, team, short):
-            name, marker_html = label, ""
-            for marker in ("⚠️", "⛔"):
-                if label.startswith(marker + " "):
-                    name = label[len(marker) + 1:]
-                    marker_html = (
-                        f'<span class="cell-tip injury-tip" tabindex="0">{marker}'
-                        f'<span class="cell-tip-text">{injury_tip_html(name, team, marker)}</span></span> '
-                    )
-                    break
+            markers, name = split_label_markers(label)
+            marker_html = label_markers_html(markers, name, team)
             return marker_html + html_lib.escape(short_player_name(name) if short else name)
 
         body = ""
@@ -5795,7 +5829,7 @@ with tab2:
     )
 
     st.subheader("Player Rankings — Top 10")
-    st.caption("⛔ Out · ⚠️ Questionable")
+    st.caption("⛔ Out · ⚠️ Questionable · ⚖️ Playing under court order")
     display_df(players, height=400, zebra=True)
 
     st.markdown("### <span style='color:#2E8B57; font-weight:800;'>↑</span> Top Overperformers 🦄", unsafe_allow_html=True)
@@ -5867,6 +5901,23 @@ with tab2:
         display_df(
             unavailable_df,
             height=min(400, 40 + 35 * len(unavailable_df)),
+            zebra=True,
+        )
+
+    st.markdown(
+        "<hr style='margin:0.25rem 0 0.5rem 0;border:0;border-top:1px solid #d9dbe0;'>",
+        unsafe_allow_html=True,
+    )
+    st.subheader("⚖️ Injunction Tracker")
+    st.caption("⚖️ Playing under a temporary restraining order or injunction")
+    court_df, _ = make_player_rankings(data, only_court=True)
+    court_df = court_df.drop(columns=["Rank"], errors="ignore")
+    if court_df.empty:
+        st.info("No drafted players are currently playing under a temporary restraining order or injunction.")
+    else:
+        display_df(
+            court_df,
+            height=min(400, 40 + 35 * len(court_df)),
             zebra=True,
         )
 
@@ -5971,7 +6022,7 @@ with tab3:
                         str(best_player["Player Name"]),
                         f"{float(best_player['Tourn. FPts']):.1f} FPts",
                     )
-                    best_name = re.sub(r"^(?:⚠️|⛔)\s*", "", str(best_player["Player Name"]))
+                    best_name = split_label_markers(str(best_player["Player Name"]))[1]
                     best_stats = data["player_stats"].get(best_name.casefold(), {})
                     best_photo = get_player_photo_url(best_name, best_stats.get("Team"))
                     if best_photo:
@@ -5992,7 +6043,7 @@ with tab3:
 
             st.caption(
                 f"Showing {len(team_df)} player(s) drafted by {selected_draftee}.  "
-                "⛔ Out · ⚠️ Questionable"
+                "⛔ Out · ⚠️ Questionable · ⚖️ Playing under court order"
             )
             display_df(
                 team_df.rename(columns={"Draft Position": "Draft Pos."}),
@@ -6247,7 +6298,7 @@ with tab4:
     )
 
     st.subheader("Drafted Players")
-    st.caption("Listed in draft order.  ⛔ Out · ⚠️ Questionable")
+    st.caption("Listed in draft order.  ⛔ Out · ⚠️ Questionable · ⚖️ Playing under court order")
     all_player_rows = []
     for drafter in data["drafters"]:
         for player_row in make_team_rows(data, drafter):
