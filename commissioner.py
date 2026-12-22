@@ -161,6 +161,75 @@ def court_status_label(record):
     status = normalize_court_status(record.get(COURT_STATUS_HEADER))
     return f"{COURT_STATUS_MARKERS[status]} {status}" if status else ""
 
+
+COURT_ORDER_JSON_STATUS = "eligible_under_court_order"
+
+
+def parse_eligibility_json(data):
+    """Return [(player, school, status)] from an eligibility snapshot (a dict with 'players', or a bare list)."""
+    players = data.get("players") if isinstance(data, dict) else data
+
+    if not isinstance(players, list):
+        raise ValueError('Expected a "players" list.')
+
+    entries = []
+
+    for item in players:
+        if not isinstance(item, dict):
+            continue
+
+        name = item.get("player_name") or item.get("player")
+        status = item.get("eligibility_status") or item.get("status")
+
+        if name and status:
+            entries.append((
+                str(name),
+                str(item.get("school") or item.get("team") or ""),
+                str(status).strip().casefold()
+            ))
+
+    return entries
+
+
+def match_eligibility_entries(entries, records):
+    """Match JSON entries to player records by name, using the school only to break ties.
+
+    Returns ([(record, court status)], [ignored names]). Only players
+    eligible under a court order are marked; any other status clears it.
+    """
+    records_by_name = {}
+
+    for record in records:
+        key = normalize_name(record.get("Player"))
+
+        if key:
+            records_by_name.setdefault(key, []).append(record)
+
+    matched = []
+    ignored = []
+
+    for name, school, status in entries:
+        candidates = records_by_name.get(normalize_name(name), [])
+
+        if len(candidates) > 1:
+            school_key = injury_team_key(school)
+            candidates = [
+                record for record in candidates
+                if school_key and injury_team_key(record.get("Team"))
+                == school_key
+            ]
+
+        if len(candidates) != 1:
+            ignored.append(name)
+            continue
+
+        matched.append((
+            candidates[0],
+            "Eligible" if status == COURT_ORDER_JSON_STATUS else ""
+        ))
+
+    return matched, ignored
+
 # Standard seed order within one region of the bracket, used to work out the
 # earliest round two teams from the same region could meet.
 BRACKET_SEED_ORDER = [1, 16, 8, 9, 5, 12, 4, 13, 6, 11, 3, 14, 7, 10, 2, 15]
@@ -5274,17 +5343,8 @@ class DraftApp:
             )
             refresh()
 
-        def apply_court_status(court_status):
-            selection = tree.selection()
-
-            if not selection:
-                messagebox.showwarning(
-                    "Select Players",
-                    "Select one or more players first.",
-                    parent=window
-                )
-                return
-
+        def save_court_statuses(changes):
+            """Write {row_id: court status} to the workbook; roll back if the save fails."""
             team_sheet = self.workbook[TEAM_DATA_SHEET]
 
             if team_sheet.cell(
@@ -5298,7 +5358,7 @@ class DraftApp:
 
             previous = {}
 
-            for row_id in selection:
+            for row_id, court_status in changes.items():
                 record = record_by_row[row_id]
                 cell = team_sheet.cell(
                     row=record["_excel_row"],
@@ -5318,6 +5378,24 @@ class DraftApp:
                         column=COURT_STATUS_COLUMN
                     ).value = cell_value
                     record[COURT_STATUS_HEADER] = record_value
+                return False
+
+            return True
+
+        def apply_court_status(court_status):
+            selection = tree.selection()
+
+            if not selection:
+                messagebox.showwarning(
+                    "Select Players",
+                    "Select one or more players first.",
+                    parent=window
+                )
+                return
+
+            if not save_court_statuses(
+                {row_id: court_status for row_id in selection}
+            ):
                 return
 
             label = court_status or "cleared"
@@ -5325,6 +5403,53 @@ class DraftApp:
                 text=f"Court order status {label} for "
                 f"{len(selection)} player(s)."
             )
+            refresh()
+
+        def import_eligibility_json():
+            file_path = filedialog.askopenfilename(
+                title="Select Eligibility JSON",
+                filetypes=[("JSON files", "*.json"), ("All files", "*.*")],
+                parent=window
+            )
+
+            if not file_path:
+                return
+
+            try:
+                with open(file_path, encoding="utf-8") as handle:
+                    entries = parse_eligibility_json(json.load(handle))
+            except (OSError, ValueError) as error:
+                messagebox.showerror(
+                    "Import Failed",
+                    f"Could not read the eligibility file:\n{error}",
+                    parent=window
+                )
+                return
+
+            matched, ignored = match_eligibility_entries(
+                entries, self.players
+            )
+            changes = {
+                str(record["_excel_row"]): status
+                for record, status in matched
+                if normalize_court_status(
+                    record.get(COURT_STATUS_HEADER)
+                ) != status
+            }
+
+            if changes and not save_court_statuses(changes):
+                return
+
+            set_count = sum(1 for status in changes.values() if status)
+            cleared_count = len(changes) - set_count
+            summary = (
+                f"Marked {set_count} player(s) as playing under a court "
+                f"order and cleared {cleared_count}. "
+                f"{len(matched) - len(changes)} already up to date; "
+                f"{len(ignored)} not in the player list were ignored."
+            )
+            self.status_label.config(text=summary)
+            messagebox.showinfo("Eligibility Imported", summary, parent=window)
             refresh()
 
         filter_entry.bind("<KeyRelease>", lambda event: refresh())
@@ -5411,13 +5536,21 @@ class DraftApp:
             width=16,
             command=lambda: apply_court_status("")
         ).pack(side=tk.LEFT, padx=4)
+        ThemedButton(
+            court_row,
+            text="Import Eligibility JSON…",
+            width=24,
+            command=import_eligibility_json
+        ).pack(side=tk.RIGHT, padx=4)
 
         tk.Label(
             window,
             text=(
                 "Tip: Ctrl/Shift-click to select several players, "
                 "or right-click a player. Out/Questionable save to TeamData "
-                "column Q; court orders save to column R."
+                "column Q; court orders save to column R. Import Eligibility "
+                "JSON marks players eligible under a court order (anyone else "
+                "in the file is cleared; players not in the file are untouched)."
             ),
             fg=THEME["muted"]
         ).pack(pady=(0, 8))
