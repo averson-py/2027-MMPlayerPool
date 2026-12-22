@@ -14,6 +14,7 @@ import urllib.request
 
 from openpyxl import load_workbook
 
+import eligibility_feed
 from bracket_sim import (
     GAME_FPTS_SPREAD, norm_team_name, pre_tournament_expected_games, read_bracket_teams, read_final_four_config,
 )
@@ -157,84 +158,23 @@ def normalize_court_status(value):
 
 
 def court_status_label(record):
-    """Court-order status for display, e.g. '⚖️ Eligible'."""
+    """Court-order status for display, e.g. '⚖️ Eligible' ('(feed)' when it came from the GitHub feed)."""
     status = normalize_court_status(record.get(COURT_STATUS_HEADER))
-    return f"{COURT_STATUS_MARKERS[status]} {status}" if status else ""
+
+    if not status:
+        return ""
+
+    source = " (feed)" if record.get("_court_source") == "feed" else ""
+    return f"{COURT_STATUS_MARKERS[status]} {status}{source}"
 
 
-COURT_ORDER_JSON_STATUS = "eligible_under_court_order"
-INELIGIBLE_JSON_STATUS = "ineligible"
+def refresh_effective_court(record):
+    """A manual mark (workbook column R) wins; otherwise the feed's status applies."""
+    manual = record.get("_sheet_court", "")
+    feed = record.get("_feed_court", "")
+    record[COURT_STATUS_HEADER] = manual or feed
+    record["_court_source"] = "manual" if manual else ("feed" if feed else "")
 
-
-def parse_eligibility_json(data):
-    """Return [(player, school, status)] from an eligibility snapshot (a dict with 'players', or a bare list)."""
-    players = data.get("players") if isinstance(data, dict) else data
-
-    if not isinstance(players, list):
-        raise ValueError('Expected a "players" list.')
-
-    entries = []
-
-    for item in players:
-        if not isinstance(item, dict):
-            continue
-
-        name = item.get("player_name") or item.get("player")
-        status = item.get("eligibility_status") or item.get("status")
-
-        if name and status:
-            entries.append((
-                str(name),
-                str(item.get("school") or item.get("team") or ""),
-                str(status).strip().casefold()
-            ))
-
-    return entries
-
-
-def match_eligibility_entries(entries, records):
-    """Match JSON entries to player records by name, using the school only to break ties.
-
-    Returns ([(record, court status)], [ignored names]). Players eligible
-    under a court order are marked Eligible, ineligible players are marked
-    Ineligible, and any other status clears the court status.
-    """
-    records_by_name = {}
-
-    for record in records:
-        key = normalize_name(record.get("Player"))
-
-        if key:
-            records_by_name.setdefault(key, []).append(record)
-
-    matched = []
-    ignored = []
-
-    for name, school, status in entries:
-        candidates = records_by_name.get(normalize_name(name), [])
-
-        if len(candidates) > 1:
-            school_key = injury_team_key(school)
-            candidates = [
-                record for record in candidates
-                if school_key and injury_team_key(record.get("Team"))
-                == school_key
-            ]
-
-        if len(candidates) != 1:
-            ignored.append(name)
-            continue
-
-        if status == COURT_ORDER_JSON_STATUS:
-            court_status = "Eligible"
-        elif status == INELIGIBLE_JSON_STATUS:
-            court_status = "Ineligible"
-        else:
-            court_status = ""
-
-        matched.append((candidates[0], court_status))
-
-    return matched, ignored
 
 # Standard seed order within one region of the bracket, used to work out the
 # earliest round two teams from the same region could meet.
@@ -5388,24 +5328,28 @@ class DraftApp:
 
             for row_id, court_status in changes.items():
                 record = record_by_row[row_id]
+                record.setdefault(
+                    "_sheet_court",
+                    normalize_court_status(record.get(COURT_STATUS_HEADER))
+                )
                 cell = team_sheet.cell(
                     row=record["_excel_row"],
                     column=COURT_STATUS_COLUMN
                 )
-                previous[row_id] = (
-                    cell.value, record.get(COURT_STATUS_HEADER)
-                )
+                previous[row_id] = (cell.value, record["_sheet_court"])
                 cell.value = court_status or None
-                record[COURT_STATUS_HEADER] = court_status
+                record["_sheet_court"] = court_status
+                refresh_effective_court(record)
 
             if not self.safe_save():
-                for row_id, (cell_value, record_value) in previous.items():
+                for row_id, (cell_value, manual) in previous.items():
                     record = record_by_row[row_id]
                     team_sheet.cell(
                         row=record["_excel_row"],
                         column=COURT_STATUS_COLUMN
                     ).value = cell_value
-                    record[COURT_STATUS_HEADER] = record_value
+                    record["_sheet_court"] = manual
+                    refresh_effective_court(record)
                 return False
 
             return True
@@ -5426,65 +5370,42 @@ class DraftApp:
             ):
                 return
 
-            label = court_status or "cleared"
+            label = court_status or "manual mark cleared"
             self.status_label.config(
                 text=f"Court order status {label} for "
                 f"{len(selection)} player(s)."
             )
             refresh()
 
-        def import_eligibility_json():
-            file_path = filedialog.askopenfilename(
-                title="Select Eligibility JSON",
-                filetypes=[("JSON files", "*.json"), ("All files", "*.*")],
-                parent=window
-            )
-
-            if not file_path:
-                return
-
-            try:
-                with open(file_path, encoding="utf-8") as handle:
-                    entries = parse_eligibility_json(json.load(handle))
-            except (OSError, ValueError) as error:
-                messagebox.showerror(
-                    "Import Failed",
-                    f"Could not read the eligibility file:\n{error}",
-                    parent=window
-                )
-                return
-
-            matched, ignored = match_eligibility_entries(
-                entries, self.players
-            )
-            changes = {
-                str(record["_excel_row"]): status
-                for record, status in matched
-                if normalize_court_status(
-                    record.get(COURT_STATUS_HEADER)
-                ) != status
-            }
-
-            if changes and not save_court_statuses(changes):
-                return
-
-            eligible_count = sum(
-                1 for status in changes.values() if status == "Eligible"
-            )
-            ineligible_count = sum(
-                1 for status in changes.values() if status == "Ineligible"
-            )
-            cleared_count = len(changes) - eligible_count - ineligible_count
-            summary = (
-                f"Marked {eligible_count} player(s) eligible under a court "
-                f"order and {ineligible_count} ineligible; cleared "
-                f"{cleared_count}. "
-                f"{len(matched) - len(changes)} already up to date; "
-                f"{len(ignored)} not in the player list were ignored."
-            )
-            self.status_label.config(text=summary)
-            messagebox.showinfo("Eligibility Imported", summary, parent=window)
+        def refresh_court_feed():
+            statuses, ignored = self.apply_court_feed(force=True)
+            feed = self.court_feed_info
             refresh()
+
+            if feed is None:
+                summary = (
+                    "Could not load the eligibility feed from GitHub or the "
+                    "local assets folder. Manual marks still apply."
+                )
+                messagebox.showwarning(
+                    "Eligibility Feed", summary, parent=window
+                )
+            else:
+                eligible_count = list(statuses.values()).count("Eligible")
+                ineligible_count = list(statuses.values()).count("Ineligible")
+                summary = (
+                    f"Eligibility feed as of {feed['as_of'] or 'unknown'} "
+                    f"({feed['source']}"
+                    f"{', GitHub unreachable - may be out of date' if feed['stale'] else ''}"
+                    f"): {eligible_count} eligible, {ineligible_count} "
+                    f"ineligible. {len(ignored)} feed player(s) not in the "
+                    "player list were ignored."
+                )
+                messagebox.showinfo(
+                    "Eligibility Feed", summary, parent=window
+                )
+
+            self.status_label.config(text=summary)
 
         filter_entry.bind("<KeyRelease>", lambda event: refresh())
 
@@ -5505,7 +5426,7 @@ class DraftApp:
             command=lambda: apply_court_status("Ineligible")
         )
         menu.add_command(
-            label="Clear Court Order",
+            label="Clear Manual Court Mark (use feed)",
             command=lambda: apply_court_status("")
         )
 
@@ -5580,15 +5501,15 @@ class DraftApp:
         ).pack(side=tk.LEFT, padx=4)
         ThemedButton(
             court_row,
-            text="Clear Court Order",
+            text="Clear Manual Mark",
             width=16,
             command=lambda: apply_court_status("")
         ).pack(side=tk.LEFT, padx=4)
         ThemedButton(
             court_row,
-            text="Import Eligibility JSON…",
+            text="Refresh Eligibility Feed",
             width=24,
-            command=import_eligibility_json
+            command=refresh_court_feed
         ).pack(side=tk.RIGHT, padx=4)
 
         tk.Label(
@@ -5596,16 +5517,47 @@ class DraftApp:
             text=(
                 "Tip: Ctrl/Shift-click to select several players, "
                 "or right-click a player. Out/Questionable save to TeamData "
-                "column Q; court orders save to column R. Import Eligibility "
-                "JSON marks players eligible (⚖️) or ineligible (🚫) by court "
-                "order (anyone else in the file is cleared; players not in "
-                "the file are untouched)."
+                "column Q. Court orders (⚖️ eligible, 🚫 ineligible) come "
+                "automatically from the GitHub eligibility feed ('(feed)'); "
+                "a manual mark, saved to column R, overrides the feed until "
+                "you clear it."
             ),
-            fg=THEME["muted"]
+            fg=THEME["muted"],
+            wraplength=780
         ).pack(pady=(0, 8))
 
         refresh()
         filter_entry.focus_set()
+
+    def apply_court_feed(self, force=False):
+        """Overlay the GitHub eligibility feed on each player's court status.
+
+        Held in memory only. A manual mark in the workbook (column R) wins.
+        Returns ({row: status}, [feed names not in the player list]).
+        """
+        feed = eligibility_feed.get_feed(force=force)
+        self.court_feed_info = feed
+        statuses, ignored = {}, []
+
+        if feed:
+            statuses, ignored = eligibility_feed.resolve_statuses(
+                feed["entries"],
+                [
+                    (record["_excel_row"], record.get("Player"), record.get("Team"))
+                    for record in self.players
+                ]
+            )
+
+        for record in self.players:
+            if "_sheet_court" not in record:
+                record["_sheet_court"] = normalize_court_status(
+                    record.get(COURT_STATUS_HEADER)
+                )
+
+            record["_feed_court"] = statuses.get(record["_excel_row"], "")
+            refresh_effective_court(record)
+
+        return statuses, ignored
 
     def apply_live_injuries(self):
         """Overlay the current Covers.com injury report on player statuses.
@@ -5613,6 +5565,8 @@ class DraftApp:
         Statuses are held in memory only (never written to the workbook). A
         status typed into the workbook still takes priority.
         """
+        self.apply_court_feed()
+
         try:
             injuries = fetch_covers_injuries()
         except Exception as error:

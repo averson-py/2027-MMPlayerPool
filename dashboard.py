@@ -28,6 +28,7 @@ from bracket_sim import (
 from bracket_sim import norm_team_name as _norm_team_name
 from bracket_sim import torvik_key as _torvik_key
 from net_rankings import NET_SNAPSHOT_PATH, load_net_ranks
+import eligibility_feed
 
 
 # ---------------------------------------------------------------------
@@ -1957,6 +1958,8 @@ def load_data(file_path, updated_time=None):
                 else ""
             ),
         }
+        # The workbook column is the manual mark; apply_court_feed() layers the GitHub feed under it.
+        player_stats[player_key]["Court Manual"] = player_stats[player_key]["Court Status"]
 
     player_names.sort(key=str.casefold)
 
@@ -2172,6 +2175,29 @@ LABEL_MARKERS = ("⚠️", "⛔", "⚖️", "🚫")
 
 def court_status(stats):
     return str(stats.get("Court Status") or "").strip().casefold()
+
+
+def apply_court_feed(data):
+    """Fill each player's court status from the GitHub eligibility feed; a manual workbook mark wins."""
+    feed = eligibility_feed.get_feed(max_age=600)
+    statuses = {}
+    if feed:
+        statuses, _ = eligibility_feed.resolve_statuses(
+            feed["entries"],
+            [(key, key, stats.get("Team")) for key, stats in data["player_stats"].items()],
+        )
+    for key, stats in data["player_stats"].items():
+        manual = str(stats.get("Court Manual") or "").strip().casefold()
+        stats["Court Status"] = manual if manual in COURT_MARKERS else statuses.get(key, "")
+    # The cached win-probability simulation depends on who can play, so drop it when statuses change.
+    signature = tuple(sorted((key, stats["Court Status"]) for key, stats in data["player_stats"].items() if stats["Court Status"]))
+    if data.get("_court_signature") != signature:
+        data["_court_signature"] = signature
+        data.pop("_win_prob", None)
+        data.pop("_win_prob_pre", None)
+    data["court_feed"] = (
+        {"as_of": feed["as_of"], "source": feed["source"], "stale": feed["stale"]} if feed else None
+    )
 
 
 def cannot_play(name, stats):
@@ -4662,6 +4688,7 @@ except Exception as exc:
     st.stop()
 
 latest = data["latest_game_result"]
+apply_court_feed(data)
 
 if data["updated_time"] is None:
     updated_text = "Standings Updated: Not yet updated"
@@ -5919,9 +5946,15 @@ with tab2:
         unsafe_allow_html=True,
     )
     st.subheader("⚖️ Injunction Tracker")
+    court_feed = data.get("court_feed")
     st.caption(
         "⚖️ Playing under a temporary restraining order or injunction · "
-        "🚫 Ruled ineligible by a court order"
+        "🚫 Ruled ineligible by a court order · "
+        + (
+            f"Eligibility feed as of {court_feed['as_of'] or 'an unknown date'}"
+            + (" (GitHub unreachable, may be out of date)" if court_feed["stale"] else "")
+            if court_feed else "Eligibility feed unavailable; showing manual marks only"
+        )
     )
     court_df, _ = make_player_rankings(data, only_court=True)
     court_df = court_df.drop(columns=["Rank"], errors="ignore")
