@@ -2162,15 +2162,25 @@ def injury_tip_html(name, team, marker):
     return text
 
 
-COURT_MARKERS = {"eligible": "⚖️"}
+COURT_MARKERS = {"eligible": "⚖️", "ineligible": "🚫"}
 COURT_TIPS = {
     "⚖️": "<b>Playing under a court order</b><br>Eligible by a temporary restraining order or injunction against the NCAA.",
+    "🚫": "<b>Ineligible by court order</b><br>Ruled ineligible after a temporary restraining order or injunction was overturned.",
 }
-LABEL_MARKERS = ("⚠️", "⛔", "⚖️")
+LABEL_MARKERS = ("⚠️", "⛔", "⚖️", "🚫")
 
 
 def court_status(stats):
     return str(stats.get("Court Status") or "").strip().casefold()
+
+
+def cannot_play(name, stats):
+    """True when a player is listed out or has been ruled ineligible by a court order."""
+    return injury_status(name, stats) in ("o", "out") or court_status(stats) == "ineligible"
+
+
+def unavailable_reason(name, stats):
+    return "ruled ineligible by a court order" if court_status(stats) == "ineligible" else "listed as out"
 
 
 def player_label(name, stats):
@@ -2700,7 +2710,7 @@ def _formula_expected_games_remaining(row, data):
         if seed_number is not None else None
     )
 
-    if injury_status(row["player_name"], stats) in ("o", "out"):
+    if cannot_play(row["player_name"], stats):
         return 0.0
     if not team_is_active or games_played >= 6:
         return 0.0
@@ -2746,8 +2756,8 @@ def expected_games_explanation(row, data):
         if seed_number is not None else None
     )
 
-    if injury_status(row["player_name"], stats) in ("o", "out"):
-        return "Player is listed as out, so 0 games are expected."
+    if cannot_play(row["player_name"], stats):
+        return f"Player is {unavailable_reason(row['player_name'], stats)}, so 0 games are expected."
     if not team_is_active:
         return "Team is eliminated, so 0 games are expected."
     if games_played >= 6:
@@ -2805,7 +2815,7 @@ def player_projected_fpts(row, data):
 def player_game_projection(row, data):
     """Expected FPts in one game: the blended FPts/game the simulation uses (0 if listed out), else the season average."""
     stats = data["player_stats"].get(row["player_name"].casefold(), {})
-    if injury_status(row["player_name"], stats) in ("o", "out"):
+    if cannot_play(row["player_name"], stats):
         return 0.0
     info = _simulated_player(data, row)
     if info is not None:
@@ -2820,8 +2830,8 @@ def game_projection_explanation(row, data):
     if value is None:
         return "No season average is available, so no projection can be made."
     stats = data["player_stats"].get(row["player_name"].casefold(), {})
-    if injury_status(row["player_name"], stats) in ("o", "out"):
-        return "<b>Projected game FPts</b><br>Listed as out, so no FPts are expected."
+    if cannot_play(row["player_name"], stats):
+        return f"<b>Projected game FPts</b><br>{unavailable_reason(row['player_name'], stats).capitalize()}, so no FPts are expected."
     return (
         "<b>Projected game FPts</b><br>"
         "Expected FPts in one game: the season average, blended with tournament games once played.<br>"
@@ -2918,7 +2928,7 @@ def make_player_rankings(data, only_unavailable=False, only_court=False):
             0 if injury_status(row["player_name"], stats) in ("o", "out") else 1
         )
         if only_court:
-            injury_order = 0
+            injury_order = 0 if court_status(stats) == "eligible" else 1
         team = stats.get("Team")
         result.append({
             "_injury_order": injury_order,
@@ -3348,7 +3358,7 @@ def _simulate_win_probabilities(data, n_sims, seed, pre_tournament=False):
         if team_key in team_index:
             blocked = not pre_tournament and (
                 str(stats.get("Team")).strip().casefold() in teams_out
-                or injury_status(row["player_name"], stats) in ("o", "out")
+                or cannot_play(row["player_name"], stats)
             )
             sim_players.append(
                 (owner, team_index[team_key], games, per_game, blocked, row.get("draft_row"), float(total or 0.0))
@@ -5363,11 +5373,11 @@ with tab0:
             team: seed for seed, region_teams in data["bracket_teams"].items()
             for teams in region_teams.values() for team in teams
         }
-        # Drafted players on either team, not counting anyone listed as out.
+        # Drafted players on either team, not counting anyone out or ruled ineligible.
         drafted_by_team = {}
         for draft_row in data["draft_rows"]:
             player_stats = data["player_stats"].get(draft_row["player_name"].casefold(), {})
-            if player_stats.get("Team") and injury_status(draft_row["player_name"], player_stats) not in ("o", "out"):
+            if player_stats.get("Team") and not cannot_play(draft_row["player_name"], player_stats):
                 key = _norm_team_name(player_stats["Team"])
                 drafted_by_team[key] = drafted_by_team.get(key, 0) + 1
         detail_rows = {
@@ -5829,7 +5839,7 @@ with tab2:
     )
 
     st.subheader("Player Rankings — Top 10")
-    st.caption("⛔ Out · ⚠️ Questionable · ⚖️ Playing under court order")
+    st.caption("⛔ Out · ⚠️ Questionable · ⚖️ Playing under court order · 🚫 Ineligible by court order")
     display_df(players, height=400, zebra=True)
 
     st.markdown("### <span style='color:#2E8B57; font-weight:800;'>↑</span> Top Overperformers 🦄", unsafe_allow_html=True)
@@ -5909,11 +5919,14 @@ with tab2:
         unsafe_allow_html=True,
     )
     st.subheader("⚖️ Injunction Tracker")
-    st.caption("⚖️ Playing under a temporary restraining order or injunction")
+    st.caption(
+        "⚖️ Playing under a temporary restraining order or injunction · "
+        "🚫 Ruled ineligible by a court order"
+    )
     court_df, _ = make_player_rankings(data, only_court=True)
     court_df = court_df.drop(columns=["Rank"], errors="ignore")
     if court_df.empty:
-        st.info("No drafted players are currently playing under a temporary restraining order or injunction.")
+        st.info("No drafted players are currently playing under, or ruled ineligible by, a court order.")
     else:
         display_df(
             court_df,
@@ -6043,7 +6056,7 @@ with tab3:
 
             st.caption(
                 f"Showing {len(team_df)} player(s) drafted by {selected_draftee}.  "
-                "⛔ Out · ⚠️ Questionable · ⚖️ Playing under court order"
+                "⛔ Out · ⚠️ Questionable · ⚖️ Playing under court order · 🚫 Ineligible by court order"
             )
             display_df(
                 team_df.rename(columns={"Draft Position": "Draft Pos."}),
@@ -6298,7 +6311,7 @@ with tab4:
     )
 
     st.subheader("Drafted Players")
-    st.caption("Listed in draft order.  ⛔ Out · ⚠️ Questionable · ⚖️ Playing under court order")
+    st.caption("Listed in draft order.  ⛔ Out · ⚠️ Questionable · ⚖️ Playing under court order · 🚫 Ineligible by court order")
     all_player_rows = []
     for drafter in data["drafters"]:
         for player_row in make_team_rows(data, drafter):

@@ -142,8 +142,8 @@ def normalize_status(value):
 
 COURT_STATUS_COLUMN = 18  # TeamData column R
 COURT_STATUS_HEADER = "Court Status"
-COURT_STATUS_OPTIONS = ["Eligible"]
-COURT_STATUS_MARKERS = {"Eligible": "⚖️"}
+COURT_STATUS_OPTIONS = ["Eligible", "Ineligible"]
+COURT_STATUS_MARKERS = {"Eligible": "⚖️", "Ineligible": "🚫"}
 
 
 def normalize_court_status(value):
@@ -163,6 +163,7 @@ def court_status_label(record):
 
 
 COURT_ORDER_JSON_STATUS = "eligible_under_court_order"
+INELIGIBLE_JSON_STATUS = "ineligible"
 
 
 def parse_eligibility_json(data):
@@ -194,8 +195,9 @@ def parse_eligibility_json(data):
 def match_eligibility_entries(entries, records):
     """Match JSON entries to player records by name, using the school only to break ties.
 
-    Returns ([(record, court status)], [ignored names]). Only players
-    eligible under a court order are marked; any other status clears it.
+    Returns ([(record, court status)], [ignored names]). Players eligible
+    under a court order are marked Eligible, ineligible players are marked
+    Ineligible, and any other status clears the court status.
     """
     records_by_name = {}
 
@@ -223,10 +225,14 @@ def match_eligibility_entries(entries, records):
             ignored.append(name)
             continue
 
-        matched.append((
-            candidates[0],
-            "Eligible" if status == COURT_ORDER_JSON_STATUS else ""
-        ))
+        if status == COURT_ORDER_JSON_STATUS:
+            court_status = "Eligible"
+        elif status == INELIGIBLE_JSON_STATUS:
+            court_status = "Ineligible"
+        else:
+            court_status = ""
+
+        matched.append((candidates[0], court_status))
 
     return matched, ignored
 
@@ -2230,6 +2236,19 @@ class PlayerSelectionDialog:
             self.player_entry.icursor(tk.END)
 
     def confirm_status(self, record):
+        if normalize_court_status(
+            record.get(COURT_STATUS_HEADER)
+        ) == "Ineligible":
+            return messagebox.askyesno(
+                "Player Ineligible",
+                f"{record.get('Player')} ({record.get('Team')}) has been "
+                "ruled INELIGIBLE by a court order and cannot score any "
+                "points."
+                "\n\nDraft anyway?",
+                icon="warning",
+                parent=self.window
+            )
+
         status = normalize_status(record.get("Status"))
 
         if status not in ("Out", "Questionable"):
@@ -3760,6 +3779,12 @@ class DraftApp:
                 str(record.get("Status") or "").strip().casefold()
             for record in self.players
         }
+        ineligible_players = {
+            str(record.get("Player") or "").strip().casefold()
+            for record in self.players
+            if normalize_court_status(record.get(COURT_STATUS_HEADER))
+            == "Ineligible"
+        }
         averages_by_player = {
             str(record.get("Player") or "").strip().casefold(): {
                 stat: self.numeric_value(record.get(stat)) for stat in ("PPG", "RPG", "APG")
@@ -3775,7 +3800,10 @@ class DraftApp:
         out = 0
 
         for player_key, info in stats_entries.items():
-            is_out = status_by_player.get(player_key) in ("out", "o")
+            is_out = (
+                status_by_player.get(player_key) in ("out", "o")
+                or player_key in ineligible_players
+            )
             averages = averages_by_player.get(player_key)
 
             if is_out:
@@ -5440,11 +5468,17 @@ class DraftApp:
             if changes and not save_court_statuses(changes):
                 return
 
-            set_count = sum(1 for status in changes.values() if status)
-            cleared_count = len(changes) - set_count
+            eligible_count = sum(
+                1 for status in changes.values() if status == "Eligible"
+            )
+            ineligible_count = sum(
+                1 for status in changes.values() if status == "Ineligible"
+            )
+            cleared_count = len(changes) - eligible_count - ineligible_count
             summary = (
-                f"Marked {set_count} player(s) as playing under a court "
-                f"order and cleared {cleared_count}. "
+                f"Marked {eligible_count} player(s) eligible under a court "
+                f"order and {ineligible_count} ineligible; cleared "
+                f"{cleared_count}. "
                 f"{len(matched) - len(changes)} already up to date; "
                 f"{len(ignored)} not in the player list were ignored."
             )
@@ -5465,6 +5499,10 @@ class DraftApp:
         menu.add_command(
             label="Mark Eligible (Court Order)",
             command=lambda: apply_court_status("Eligible")
+        )
+        menu.add_command(
+            label="Mark Ineligible (Court Order)",
+            command=lambda: apply_court_status("Ineligible")
         )
         menu.add_command(
             label="Clear Court Order",
@@ -5532,6 +5570,16 @@ class DraftApp:
         ).pack(side=tk.LEFT, padx=4)
         ThemedButton(
             court_row,
+            text="🚫 Ineligible (Court Order)",
+            bg="#E3D5D5",
+            fg="black",
+            activeforeground="black",
+            activebackground="#D4C0C0",
+            width=24,
+            command=lambda: apply_court_status("Ineligible")
+        ).pack(side=tk.LEFT, padx=4)
+        ThemedButton(
+            court_row,
             text="Clear Court Order",
             width=16,
             command=lambda: apply_court_status("")
@@ -5549,8 +5597,9 @@ class DraftApp:
                 "Tip: Ctrl/Shift-click to select several players, "
                 "or right-click a player. Out/Questionable save to TeamData "
                 "column Q; court orders save to column R. Import Eligibility "
-                "JSON marks players eligible under a court order (anyone else "
-                "in the file is cleared; players not in the file are untouched)."
+                "JSON marks players eligible (⚖️) or ineligible (🚫) by court "
+                "order (anyone else in the file is cleared; players not in "
+                "the file are untouched)."
             ),
             fg=THEME["muted"]
         ).pack(pady=(0, 8))
