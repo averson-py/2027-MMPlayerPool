@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "report_type": "snapshot",
+  "as_of": "2026-12-22",
+  "players": [
+    {
+      "player_name": "RJ Godfrey",
+      "school": "Arizona",
+      "eligibility_status": "ineligible"
+    },
+    {
+      "player_name": "Lamar Washington",
+      "school": "Boise State",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Jaxon Kohler",
+      "school": "BYU",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Tarence Guinyard",
+      "school": "Duquesne",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Denzel Aberdeen",
+      "school": "Florida",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Alex Steen",
+      "school": "Florida State",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Chauncey Wiggins",
+      "school": "Gonzaga",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Xaivian Lee",
+      "school": "Gonzaga",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Jaden Henley",
+      "school": "Grand Canyon",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Tre Holloman",
+      "school": "Grand Canyon",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Chendall Weaver",
+      "school": "Houston",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Sam Alexis",
+      "school": "Indiana",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Tamin Lipsey",
+      "school": "Iowa State",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Brandon Walker",
+      "school": "Jacksonville State",
+      "eligibility_status": "unknown"
+    },
+    {
+      "player_name": "Melvin Council Jr.",
+      "school": "Kansas",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Tre White",
+      "school": "Kansas",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Trey Kaufman-Renn",
+      "school": "Kansas",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "L.J. Wells",
+      "school": "Louisville",
+      "eligibility_status": "ineligible"
+    },
+    {
+      "player_name": "Seth Trimble",
+      "school": "Louisville",
+      "eligibility_status": "ineligible"
+    },
+    {
+      "player_name": "Donovan Dent",
+      "school": "LSU",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Skyy Clark",
+      "school": "LSU",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Malik Reneau",
+      "school": "Miami",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Kenny Noland",
+      "school": "Michigan",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Roddy Gayle Jr.",
+      "school": "Michigan",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Cade Tyson",
+      "school": "Minnesota",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Mark Mitchell",
+      "school": "Missouri",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Cameron Fens",
+      "school": "North Carolina",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Yohan Traore",
+      "school": "Northwestern",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Dug McDaniel",
+      "school": "Pacific",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Nasir Mann",
+      "school": "Queens (NC)",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Babacar Sane",
+      "school": "St. John’s",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Keyshawn Hall",
+      "school": "St. John’s",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Reed Bailey",
+      "school": "St. John’s",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Amarri Monroe",
+      "school": "Syracuse",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Robbie Avila",
+      "school": "TCU",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Jalen Washington",
+      "school": "Tennessee",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Darrion Williams",
+      "school": "Texas Tech",
+      "eligibility_status": "unknown"
+    },
+    {
+      "player_name": "Donovan Atwell",
+      "school": "Texas Tech",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Jamichael Stillwell",
+      "school": "Texas Tech",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "AJ Storr",
+      "school": "UNLV",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Brenen Lorient",
+      "school": "West Virginia",
+      "eligibility_status": "ineligible"
+    },
+    {
+      "player_name": "Javan Buchanan",
+      "school": "West Virginia",
+      "eligibility_status": "ineligible"
+    }
+  ]
+}
