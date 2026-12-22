@@ -1901,18 +1901,29 @@ class PlayerSelectionDialog:
         self.populate_table(self.filtered_records)
 
     def compute_hints(self, record):
-        """Return (hint text, row tag), with injury status first."""
+        """Return (hint text, row tag), with injury and court-order status first."""
         hint_text, row_tag = self.compute_roster_hints(record)
         status = normalize_status(record.get("Status"))
+        court_status = normalize_court_status(record.get(COURT_STATUS_HEADER))
+        court_text = {
+            "Eligible": f"{COURT_STATUS_MARKERS['Eligible']} Court order",
+            "Ineligible": f"{COURT_STATUS_MARKERS['Ineligible']} INELIGIBLE"
+        }.get(court_status, "")
 
-        if not status:
+        if not status and not court_text:
             return hint_text, row_tag
 
         status_text = status.upper() if status == "Out" else status
         combined = " | ".join(
-            part for part in (status_text, hint_text) if part
+            part for part in (status_text, court_text, hint_text) if part
         )
-        return combined, status.casefold()
+        if court_status == "Ineligible":
+            # Ineligible players look like Out players (grey row, bold red text).
+            row_tag = "out"
+        elif status:
+            row_tag = status.casefold()
+
+        return combined, row_tag
 
     def compute_roster_hints(self, record):
         """Return (hint text, row tag) for the drafter on the clock."""
