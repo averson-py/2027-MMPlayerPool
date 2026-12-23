@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "report_type": "snapshot",
-  "as_of": "2026-12-22",
+  "as_of": "2026-12-23",
   "players": [
     {
       "player_name": "RJ Godfrey",
@@ -16,6 +16,11 @@
     {
       "player_name": "Jaxon Kohler",
       "school": "BYU",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "MJ Collins Jr.",
+      "school": "Cincinnati",
       "eligibility_status": "eligible_under_court_order"
     },
     {
@@ -144,8 +149,18 @@
       "eligibility_status": "eligible_under_court_order"
     },
     {
+      "player_name": "Corey Stephenson",
+      "school": "Ole Miss",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
       "player_name": "Dug McDaniel",
       "school": "Pacific",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Joseph Pinion",
+      "school": "Providence",
       "eligibility_status": "eligible_under_court_order"
     },
     {
@@ -212,6 +227,11 @@
       "player_name": "Javan Buchanan",
       "school": "West Virginia",
       "eligibility_status": "ineligible"
+    },
+    {
+      "player_name": "Filip Borovicanin",
+      "school": "Xavier",
+      "eligibility_status": "eligible_under_court_order"
     }
   ]
 }
