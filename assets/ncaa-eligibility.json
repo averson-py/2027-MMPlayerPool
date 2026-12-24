@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "report_type": "snapshot",
-  "as_of": "2026-12-23",
+  "as_of": "2026-12-24",
   "players": [
     {
       "player_name": "RJ Godfrey",
@@ -21,6 +21,16 @@
     {
       "player_name": "MJ Collins Jr.",
       "school": "Cincinnati",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Brody Robinson",
+      "school": "Creighton",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Fredrick King",
+      "school": "Creighton",
       "eligibility_status": "eligible_under_court_order"
     },
     {
@@ -111,6 +121,11 @@
     {
       "player_name": "Skyy Clark",
       "school": "LSU",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Colin Porter",
+      "school": "Marquette",
       "eligibility_status": "eligible_under_court_order"
     },
     {
