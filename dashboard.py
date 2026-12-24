@@ -4826,7 +4826,7 @@ with pick_col:
         bind="query-params",
     )
 
-tab0, tab1, tab2, tab5, tab3, tab4, tab6 = st.tabs([
+tab0, tab1, tab2, tab5, tab3, tab4, tab6, tab7 = st.tabs([
     "🏠 Pool Overview",
     "🏆 Standings",
     "📊 Player Statistics",
@@ -4834,6 +4834,7 @@ tab0, tab1, tab2, tab5, tab3, tab4, tab6 = st.tabs([
     TEAM_VIEW_TAB,
     "🎯 Draft Recap",
     "ℹ️ League Info",
+    "📲 Install App",
 ], key="main_tabs")
 
 # Tabs don't rerun the app, so open a tab programmatically by clicking its button.
@@ -6519,6 +6520,54 @@ with tab6:
                 f"possessions, Net = Adj. O - Adj. D, Tempo = possessions per game. {net_note}"
             )
             display_df(ratings_df.reset_index(drop=True), height=620, zebra=True, center=True, html=True)
+
+with tab7:
+    st.subheader("📲 Install App")
+    st.caption(
+        "Add the dashboard to your home screen to open it like an app, full screen and one tap away. "
+        "It's the same site, so there's nothing to download from an app store."
+    )
+    st.info(
+        "💡 Pick your team under **Choose your team** first. Your team is saved in the page address, "
+        "so the home screen icon opens the dashboard with your team already highlighted."
+    )
+
+    st.markdown("### 🍎 iPhone / iPad")
+    st.markdown(
+        "1. Open this site in **Safari**.\n"
+        "2. Tap the **Share** button (a square with an arrow pointing up) at the bottom of the screen "
+        "(top right on iPad).\n"
+        "3. Scroll down and tap **Add to Home Screen**.\n"
+        "4. Keep the name or change it, then tap **Add**.\n\n"
+        "If you don't see **Add to Home Screen**, scroll to the bottom of the Share menu and tap **Edit Actions**, "
+        "or make sure you're in Safari and not inside another app's built-in browser. "
+        "Chrome and Edge on iOS 16.4 or newer can do this too from their Share menu."
+    )
+
+    st.markdown("### 🤖 Android")
+    st.markdown(
+        "1. Open this site in **Chrome**.\n"
+        "2. Tap the **⋮** menu in the top right corner.\n"
+        "3. Tap **Add to Home screen** (or **Install app** if it's offered).\n"
+        "4. Confirm the name and tap **Add** or **Install**."
+    )
+
+    st.markdown("### 💻 Computer (Chrome or Edge)")
+    st.markdown(
+        "1. Open this site in Chrome or Edge.\n"
+        "2. Click the **Install** icon at the right end of the address bar, or open the browser menu and "
+        "choose **Install** (Chrome: *Cast, save and share*, then *Install page as app*; "
+        "Edge: *Apps*, then *Install this site as an app*).\n"
+        "3. Confirm, and the dashboard opens in its own window."
+    )
+
+    st.markdown("### Good to know")
+    st.markdown(
+        "- The home screen icon opens the live dashboard, so you always see the latest standings.\n"
+        "- You need an internet connection; the app does not work offline.\n"
+        "- To remove it, press and hold the icon and choose **Remove** (iPhone: **Remove App**, "
+        "Android: **Uninstall** or **Remove**)."
+    )
 
 with tab5:
     st.subheader("Tournament Bracket")
