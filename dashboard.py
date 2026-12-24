@@ -6532,7 +6532,7 @@ with tab7:
         "so the home screen icon opens the dashboard with your team already highlighted."
     )
 
-    st.markdown("### 🍎 iPhone / iPad")
+    st.markdown("###  iPhone / iPad")
     st.markdown(
         "1. Open this site in **Safari**.\n"
         "2. Tap the **Share** button (a square with an arrow pointing up) at the bottom of the screen "
