@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "report_type": "snapshot",
-  "as_of": "2026-12-24",
+  "as_of": "2026-12-25",
   "players": [
     {
       "player_name": "RJ Godfrey",
@@ -47,6 +47,11 @@
       "player_name": "Alex Steen",
       "school": "Florida State",
       "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Aidan Shaw",
+      "school": "George Washington",
+      "eligibility_status": "unknown"
     },
     {
       "player_name": "Chauncey Wiggins",
@@ -171,6 +176,11 @@
     {
       "player_name": "Dug McDaniel",
       "school": "Pacific",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Derek Simpson",
+      "school": "Providence",
       "eligibility_status": "eligible_under_court_order"
     },
     {
