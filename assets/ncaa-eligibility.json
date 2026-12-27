@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "report_type": "snapshot",
-  "as_of": "2026-12-26",
+  "as_of": "2026-12-27",
   "players": [
     {
       "player_name": "RJ Godfrey",
@@ -22,6 +22,11 @@
       "player_name": "MJ Collins Jr.",
       "school": "Cincinnati",
       "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Dillon Hunter",
+      "school": "Clemson",
+      "eligibility_status": "ineligible"
     },
     {
       "player_name": "Brody Robinson",
@@ -51,7 +56,7 @@
     {
       "player_name": "Aidan Shaw",
       "school": "George Washington",
-      "eligibility_status": "unknown"
+      "eligibility_status": "eligible_under_court_order"
     },
     {
       "player_name": "Chauncey Wiggins",
