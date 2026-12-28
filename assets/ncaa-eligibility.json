@@ -1,12 +1,22 @@
 {
   "schema_version": 1,
   "report_type": "snapshot",
-  "as_of": "2026-12-27",
+  "as_of": "2026-12-28",
   "players": [
+    {
+      "player_name": "Evan Mahaffey",
+      "school": "Akron",
+      "eligibility_status": "eligible_under_court_order"
+    },
     {
       "player_name": "RJ Godfrey",
       "school": "Arizona",
       "eligibility_status": "ineligible"
+    },
+    {
+      "player_name": "Kolby King",
+      "school": "Auburn",
+      "eligibility_status": "eligible_under_court_order"
     },
     {
       "player_name": "Lamar Washington",
@@ -16,6 +26,16 @@
     {
       "player_name": "Jaxon Kohler",
       "school": "BYU",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Tavari Johnson",
+      "school": "Charleston",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Amani Lyles",
+      "school": "Cincinnati",
       "eligibility_status": "eligible_under_court_order"
     },
     {
@@ -54,12 +74,27 @@
       "eligibility_status": "eligible_under_court_order"
     },
     {
+      "player_name": "Charles Johnston",
+      "school": "Furman",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Tom House",
+      "school": "Furman",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
       "player_name": "Aidan Shaw",
       "school": "George Washington",
       "eligibility_status": "eligible_under_court_order"
     },
     {
       "player_name": "Chauncey Wiggins",
+      "school": "Gonzaga",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Javon Bennett",
       "school": "Gonzaga",
       "eligibility_status": "eligible_under_court_order"
     },
