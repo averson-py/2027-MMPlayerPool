@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "report_type": "snapshot",
-  "as_of": "2026-12-29",
+  "as_of": "2026-12-30",
   "players": [
     {
       "player_name": "Evan Mahaffey",
@@ -16,6 +16,11 @@
     {
       "player_name": "Kolby King",
       "school": "Auburn",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Caden Powell",
+      "school": "Baylor",
       "eligibility_status": "eligible_under_court_order"
     },
     {
@@ -124,6 +129,11 @@
       "eligibility_status": "eligible_under_court_order"
     },
     {
+      "player_name": "Malik Messina-Moore",
+      "school": "Illinois State",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
       "player_name": "Sam Alexis",
       "school": "Indiana",
       "eligibility_status": "eligible_under_court_order"
@@ -151,6 +161,11 @@
     {
       "player_name": "Trey Kaufman-Renn",
       "school": "Kansas",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Christian Henry",
+      "school": "Kent State",
       "eligibility_status": "eligible_under_court_order"
     },
     {
@@ -189,6 +204,11 @@
       "eligibility_status": "eligible_under_court_order"
     },
     {
+      "player_name": "Antwone Woolfolk",
+      "school": "Miami (OH)",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
       "player_name": "Kenny Noland",
       "school": "Michigan",
       "eligibility_status": "eligible_under_court_order"
@@ -224,8 +244,23 @@
       "eligibility_status": "eligible_under_court_order"
     },
     {
+      "player_name": "CJ Jones",
+      "school": "Pacific",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
       "player_name": "Dug McDaniel",
       "school": "Pacific",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Josh Reed",
+      "school": "Penn State",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Chevalier Emery Jr.",
+      "school": "Prairie View A&M",
       "eligibility_status": "eligible_under_court_order"
     },
     {
