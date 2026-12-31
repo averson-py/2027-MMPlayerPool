@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "report_type": "snapshot",
-  "as_of": "2026-12-30",
+  "as_of": "2026-12-31",
   "players": [
     {
       "player_name": "Evan Mahaffey",
@@ -96,6 +96,16 @@
     {
       "player_name": "Aidan Shaw",
       "school": "George Washington",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "NJ Benson",
+      "school": "Georgetown",
+      "eligibility_status": "ineligible"
+    },
+    {
+      "player_name": "Vince Iwuchukwu",
+      "school": "Georgetown",
       "eligibility_status": "eligible_under_court_order"
     },
     {
@@ -269,6 +279,11 @@
       "eligibility_status": "eligible_under_court_order"
     },
     {
+      "player_name": "Elijah Saunders",
+      "school": "Providence",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
       "player_name": "Joseph Pinion",
       "school": "Providence",
       "eligibility_status": "eligible_under_court_order"
@@ -276,6 +291,11 @@
     {
       "player_name": "Nasir Mann",
       "school": "Queens (NC)",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Elijah Fisher",
+      "school": "Seton Hall",
       "eligibility_status": "eligible_under_court_order"
     },
     {
@@ -329,6 +349,11 @@
       "eligibility_status": "eligible_under_court_order"
     },
     {
+      "player_name": "Butta Johnson",
+      "school": "Virginia Tech",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
       "player_name": "Brenen Lorient",
       "school": "West Virginia",
       "eligibility_status": "ineligible"
@@ -337,6 +362,16 @@
       "player_name": "Javan Buchanan",
       "school": "West Virginia",
       "eligibility_status": "ineligible"
+    },
+    {
+      "player_name": "Emmanuel Okorafor",
+      "school": "Wichita State",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Kenyon Giles",
+      "school": "Wichita State",
+      "eligibility_status": "eligible_under_court_order"
     },
     {
       "player_name": "Filip Borovicanin",
