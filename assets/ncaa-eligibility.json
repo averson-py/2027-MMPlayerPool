@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "report_type": "snapshot",
-  "as_of": "2026-12-31",
+  "as_of": "2027-01-01",
   "players": [
     {
       "player_name": "Evan Mahaffey",
@@ -249,6 +249,21 @@
       "eligibility_status": "eligible_under_court_order"
     },
     {
+      "player_name": "B.J. Edwards",
+      "school": "Oklahoma",
+      "eligibility_status": "unknown"
+    },
+    {
+      "player_name": "Duke Brennan",
+      "school": "Oklahoma",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Tae Davis",
+      "school": "Oklahoma",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
       "player_name": "Corey Stephenson",
       "school": "Ole Miss",
       "eligibility_status": "eligible_under_court_order"
@@ -329,9 +344,14 @@
       "eligibility_status": "eligible_under_court_order"
     },
     {
+      "player_name": "Josh Rivera",
+      "school": "Tennessee State",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
       "player_name": "Darrion Williams",
       "school": "Texas Tech",
-      "eligibility_status": "unknown"
+      "eligibility_status": "eligible_under_court_order"
     },
     {
       "player_name": "Donovan Atwell",
@@ -371,6 +391,11 @@
     {
       "player_name": "Kenyon Giles",
       "school": "Wichita State",
+      "eligibility_status": "eligible_under_court_order"
+    },
+    {
+      "player_name": "Braeden Carrington",
+      "school": "Wisconsin",
       "eligibility_status": "eligible_under_court_order"
     },
     {
